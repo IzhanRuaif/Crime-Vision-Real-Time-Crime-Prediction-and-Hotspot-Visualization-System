@@ -1,244 +1,52 @@
-# 🇮🇳 Real-Time Crime Prediction & Hotspot Visualization – India
+![Crime Vision — Explore incident patterns across Indian cities.](banner.svg)
 
-A production-quality machine learning system that analyzes Indian crime data, predicts future crimes, detects hotspots, and visualizes them on an interactive map dashboard.
+![Python](https://img.shields.io/badge/Python-11223c?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-174c69?logo=fastapi&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-11223c?logo=xgboost&logoColor=white)
+![Folium](https://img.shields.io/badge/Folium-174c69?logo=folium&logoColor=white)
 
----
+**[Dashboard](frontend/index.html)** · [API](backend/main.py) · [Model training](backend/train_model.py) · [Clustering](backend/hotspot.py)
 
-## 📂 Project Structure
+Crime Vision explores where and when incidents were recorded. It combines a map, time-based charts and a crime category classifier. The browser includes sample data, so you can explore the interface without training a model.
 
-```
-crime_prediction_project/
-├── data/
-│   ├── crime_dataset.csv          ← Generated / replace with real dataset
-│   └── generate_dataset.py        ← Synthetic Indian city data generator
-├── backend/
-│   ├── main.py                    ← FastAPI server
-│   ├── train_model.py             ← Model training pipeline
-│   ├── predict.py                 ← Prediction module
-│   └── hotspot.py                 ← K-Means & DBSCAN hotspot detection
-├── models/
-│   ├── crime_model.pkl            ← Trained RandomForestClassifier
-│   ├── label_encoder.pkl          ← Crime type encoder
-│   ├── features.pkl               ← Feature list
-│   └── kmeans_hotspot.pkl         ← K-Means cluster model
-├── frontend/
-│   ├── index.html                 ← Dashboard UI
-│   ├── script.js                  ← Leaflet map + Chart.js logic
-│   └── style.css                  ← Dark theme styles
-├── notebooks/
-│   └── data_analysis.ipynb        ← Exploratory analysis
-├── requirements.txt
-└── README.md
-```
+## Explore the dashboard
 
----
+From the repository root, run the following command and open [localhost:8080](http://localhost:8080/).
 
-## 🗃️ Real Indian Crime Datasets
+~~~bash
+python -m http.server 8080 --bind 127.0.0.1 --directory frontend
+~~~
 
-| Source | URL | Description |
-|--------|-----|-------------|
-| **Kaggle – Indian Crimes Dataset** | https://www.kaggle.com/datasets/sudhanvahg/indian-crimes-dataset | Geo-tagged crime records with lat/lon |
-| **Kaggle – NCRB Crime in India** | https://www.kaggle.com/datasets/rajanand/crime-in-india | State-wise 2001–2022, 75+ CSVs |
-| **data.gov.in – NCRB Official** | https://www.data.gov.in/dataset-group-name/Crime%20Statistics | Government open data portal |
-| **OpenCity Mumbai/Bengaluru 2023** | https://data.opencity.in/dataset?tags=Crime | City-level FIR data |
-| **NCRB Official Reports** | https://ncrb.gov.in/crime-in-india-year-2022 | PDF + CSV format |
+Compare the busiest hours with the clusters on the map. The [browser client](frontend/script.js) checks for an API on port 8000 and falls back to embedded data. A populated chart alone does not confirm a live connection.
 
-> **To use a real dataset:** Download and save as `data/crime_dataset.csv` with columns:
-> `crime_type, latitude, longitude, date, time, location_description, city`
+| Question | Method | API route |
+| --- | --- | --- |
+| When do incidents occur? | Hour, weekday and month summaries | `/temporal`, `/stats` |
+| Where do reports cluster? | K-Means centers and DBSCAN density clusters | `/hotspots`, `/map` |
+| Which category fits these inputs? | XGBoost using location and time | `POST /predict` |
+| Which attributes occur together? | [Apriori association rules](backend/apriori.py) | `/rules` |
 
----
+## Preparing the backend
 
-## ⚙️ Setup
+In an active Python virtual environment, install the requirements and XGBoost, which the training script imports separately.
 
-### 1. Clone / extract the project
+~~~bash
+python -m pip install -r requirements.txt xgboost
+~~~
 
-```bash
-cd crime_prediction_project
-```
+The checkout omits the data directory and trained artifacts. Before attempting an API run, reconcile these inputs under `data/`.
 
-### 2. Create virtual environment (recommended)
+- [Conversion](backend/dataconvert.py) uses a machine-specific input path. Update it for your CSV and place its output at `data/converted_dataset.csv` for training.
+- The API reads `crime_dataset.csv`. The hotspot module expects `crime_dataset_metropolitan_city.csv`. Check column names and coordinates for each input.
+- Run `python backend/train_model.py` to produce the model, feature list and label encoder for [inference](backend/predict.py).
+- The API mounts the frontend at `/` before its handlers. Resolve that route overlap and the working-directory paths before relying on the endpoints above.
 
-```bash
-python3 -m venv venv
-source venv/bin/activate        # Linux / macOS
-venv\Scripts\activate           # Windows
-```
+## Data and interpretation
 
-### 3. Install dependencies
+Candidate sources include [Indian Crimes](https://www.kaggle.com/datasets/sudhanvahg/indian-crimes-dataset), [NCRB tables](https://www.kaggle.com/datasets/rajanand/crime-in-india) and [OpenCity](https://data.opencity.in/dataset?tags=Crime). Aggregated state totals cannot substitute for geolocated incident records.
 
-```bash
-pip install -r requirements.txt
-```
+Recorded incidents reflect reporting and collection practices. The classifier estimates a category given an input, not the probability that a crime will occur. Keep the project for exploratory analysis.
 
----
+**Roadmap** · GeoJSON overlays, time-series evaluation and PostGIS support.
 
-## 🚀 Running the Project
-
-### Step 1 – Generate Dataset (or use real data)
-
-```bash
-cd data
-python generate_dataset.py
-# → Generates data/crime_dataset.csv with 2,000 Indian city crime records
-```
-
-### Step 2 – Train the ML Model
-
-```bash
-cd backend
-python train_model.py
-# → Saves models/ crime_model.pkl, label_encoder.pkl, features.pkl
-```
-
-### Step 3 – Start FastAPI Backend
-
-```bash
-cd backend
-# uvicorn main:app --reload --port 8000
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
-# → Server at http://localhost:8000
-# → Docs at http://localhost:8000/docs
-```
-
-### Step 4 – Open Frontend Dashboard
-
-```bash
-# Open in browser (no server needed)
-open frontend/index.html          # macOS
-xdg-open frontend/index.html      # Linux
-start frontend/index.html         # Windows
-```
-
-> The frontend works in **offline mode** even without the backend — it uses embedded static data. Connect to the backend for live API responses.
-
----
-
-## 🌐 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Health check |
-| POST | `/predict` | Predict crime type & risk level |
-| GET | `/hotspots` | K-Means & DBSCAN cluster data |
-| GET | `/stats` | Crime summary statistics |
-| GET | `/temporal` | Crimes by hour/day/month |
-| GET | `/crimes` | Paginated crime records |
-| GET | `/map` | Folium HTML heatmap |
-
-### Example Prediction Request
-
-```bash
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-    "latitude": 19.07,
-    "longitude": 72.87,
-    "hour": 22,
-    "day_of_week": 5,
-    "month": 3
-  }'
-```
-
-### Example Response
-
-```json
-{
-  "predicted_crime": "Chain Snatching",
-  "confidence": 0.1450,
-  "risk_score": 0.4821,
-  "risk_level": "HIGH",
-  "top_predictions": [
-    {"crime_type": "Theft", "probability": 0.1850},
-    {"crime_type": "Chain Snatching", "probability": 0.1450},
-    {"crime_type": "Robbery", "probability": 0.1120}
-  ]
-}
-```
-
----
-
-## 🧠 ML Pipeline
-
-### Features Used
-
-| Feature | Description |
-|---------|-------------|
-| `latitude` | GPS latitude |
-| `longitude` | GPS longitude |
-| `hour` | Hour of day (0-23) |
-| `day_of_week` | 0=Monday, 6=Sunday |
-| `month` | Month (1-12) |
-| `is_weekend` | Binary weekend flag |
-| `is_night` | Binary night flag (20:00-05:00) |
-| `quarter` | Quarter of year |
-| `location_enc` | Encoded location type |
-| `city_enc` | Encoded city |
-
-### Model
-
-- **Algorithm:** RandomForestClassifier (200 trees, balanced class weights)
-- **Task:** Multi-class crime type classification
-- **Output:** Crime type + probability per class → Risk score
-
----
-
-## 🔥 Hotspot Detection
-
-### K-Means Clustering
-- Groups crime locations into N spatial clusters
-- Returns cluster centers, crime counts, dominant crime type, risk level
-
-### DBSCAN
-- Density-based clustering — finds naturally dense crime zones
-- Tolerates noise points (isolated crimes)
-- No need to pre-specify cluster count
-
----
-
-## 🗺️ Map Features
-
-- **Dark CartoDB basemap** for high visibility
-- **Heatmap layer** — crime density gradient (blue → orange → red)
-- **Hotspot markers** — 🔥 icons at K-Means cluster centers
-- **Click-to-predict** — click anywhere on map to get risk prediction
-- **Real-time simulation** — new crime events appear every 5 seconds
-- **Filters** by city, crime type, map layer
-
----
-
-## 📊 Dashboard Charts
-
-1. **Crimes by Hour** — identifies night-time crime spikes
-2. **Crimes by Day** — weekly pattern analysis
-3. **Crime Type Donut** — distribution of all crime categories
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend | Python 3.10+, FastAPI, Uvicorn |
-| ML | scikit-learn, pandas, numpy |
-| Clustering | K-Means, DBSCAN |
-| Maps | Leaflet.js, Leaflet.heat, Folium |
-| Charts | Chart.js 4 |
-| Frontend | HTML5, CSS3, Vanilla JS |
-| Database | SQLite (optional extension) |
-
----
-
-## 🔮 Future Enhancements
-
-- [ ] LSTM time-series crime forecasting
-- [ ] GeoJSON hotspot polygon overlays
-- [ ] Live police alert push notifications
-- [ ] Streamlit admin dashboard
-- [ ] PostgreSQL + PostGIS for geospatial queries
-- [ ] Docker deployment
-
----
-
-## 📄 License
-
-MIT License – free to use, modify, and distribute.
+**License** · MIT, as stated in the original project documentation.
