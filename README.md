@@ -50,3 +50,5 @@ Recorded incidents reflect reporting and collection practices. The classifier es
 **Roadmap** · GeoJSON overlays, time-series evaluation and PostGIS support.
 
 **License** · MIT, as stated in the original project documentation.
+
+<!-- Repository listing refresh. -->
